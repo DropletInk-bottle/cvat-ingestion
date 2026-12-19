@@ -6,13 +6,10 @@ from tempfile import TemporaryDirectory
 from typing import Any, TypedDict
 from zipfile import ZipFile
 
+lazy from cvat_sdk import make_client  # ty: ignore[import-not-found]
+
 from cvat_ingestion.adapters.cvat import LabelSpec
 from cvat_ingestion.domain.models import ExportResult, UploadError, UploadResult
-
-try:
-    from cvat_sdk import make_client  # ty: ignore[import-not-found]
-except ImportError:
-    make_client = None
 
 
 class StandaloneTaskSpec(TypedDict):
@@ -61,11 +58,12 @@ class CVATUploader:
         if not self.host or not self.token:
             raise UploadError("Provide a CVAT host and access token.")
 
-        factory = self.client_factory or make_client
-        if factory is None:
+        try:
+            factory = self.client_factory or make_client
+        except ImportError as exc:
             raise UploadError(
                 "Upload requires the CVAT SDK. Run uv run --with cvat-sdk cvat-ingest …"
-            )
+            ) from exc
 
         task_id = None
         host = self.host.rstrip("/")

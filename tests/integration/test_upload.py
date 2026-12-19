@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -71,3 +72,13 @@ def test_upload_failures(exported: ExportResult) -> None:
 
     assert error.value.task_id == 123 and "secret" not in str(error.value)
     assert exported.archive.exists()
+
+
+def test_missing_sdk_reports_install_command(
+    exported: ExportResult, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "cvat_sdk", None)
+    uploader = CVATUploader("https://example.test", "secret")
+
+    with pytest.raises(UploadError, match="uv run --with cvat-sdk"):
+        uploader.upload(exported, "review")

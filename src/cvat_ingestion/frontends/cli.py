@@ -11,7 +11,7 @@ from cvat_ingestion import (
     Pipeline,
     Progress,
 )
-from cvat_ingestion.adapters.upload import CVATUploader
+lazy from cvat_ingestion.adapters.upload import CVATUploader
 
 app = typer.Typer(pretty_exceptions_show_locals=False)
 

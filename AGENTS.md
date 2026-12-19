@@ -24,7 +24,7 @@ so callers can export any combination of levels. Default to word boxes.
 
 ## Build, Test, and Development Commands
 
-Use **Python 3.14** and `uv`. Install Tesseract and the required language
+Use **Python 3.15** and `uv`. Install Tesseract and the required language
 data separately. Bengali uses the language code `ben`.
 
 Run `uv sync --locked` from the repository root. Install the pre-commit

@@ -5,9 +5,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Self
 
-from cvat_ingestion.adapters.cvat import CVATExporter
-from cvat_ingestion.adapters.documents import FileLoader
-from cvat_ingestion.adapters.tesseract import Tesseract
 from cvat_ingestion.application.hierarchy import hierarchy
 from cvat_ingestion.application.interfaces import (
     AnnotationExporter,
@@ -25,6 +22,9 @@ from cvat_ingestion.domain.models import (
     Progress,
     UploadResult,
 )
+lazy from cvat_ingestion.adapters.cvat import CVATExporter
+lazy from cvat_ingestion.adapters.documents import FileLoader
+lazy from cvat_ingestion.adapters.tesseract import Tesseract
 
 DEFAULT_CONFIG = OCRConfig()
 

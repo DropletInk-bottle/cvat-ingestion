@@ -20,7 +20,7 @@ it uses sudo to update the apt package index and install `tesseract-ocr`,
 `tesseract-ocr-ben`, `tesseract-ocr-eng` and `poppler-utils`. You can rerun
 it without sudo when these tools and models are already available.
 
-uv downloads Python 3.14 if needed and syncs the locked dependencies into
+uv downloads Python 3.15 if needed and syncs the locked dependencies into
 `.venv`. Setup then checks that the CLI starts.
 
 On other systems, install the same tools and models with your package manager,
