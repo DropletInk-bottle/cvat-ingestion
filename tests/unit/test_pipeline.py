@@ -1,12 +1,12 @@
-from dataclasses import replace
-from pathlib import Path
-from unittest.mock import Mock
+lazy from dataclasses import replace
+lazy from pathlib import Path
+lazy from unittest.mock import Mock
 
 import pytest
 
-from cvat_ingestion import AnnotationLevel as Level
-from cvat_ingestion import Box, IngestionError, OCRConfig, Pipeline
-from cvat_ingestion.adapters.tesseract import parse_tsv
+lazy from cvat_ingestion import AnnotationLevel as Level
+lazy from cvat_ingestion import Box, IngestionError, OCRConfig, Pipeline
+lazy from cvat_ingestion.adapters.tesseract import parse_tsv
 
 
 def test_hierarchy_and_reuse(pipeline: Pipeline, tmp_path: Path, image: Path) -> None:

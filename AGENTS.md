@@ -43,7 +43,9 @@ After editing, run `uv run --locked ruff check --fix .` followed by
 ## Coding Style & Naming Conventions
 
 Follow PEP 8, use four-space indentation, and annotate public interfaces.
-Use absolute imports at module scope. Separate logical steps within
+Use absolute imports at module scope. Use Python 3.15 lazy imports for
+dependencies first used after module initialization.
+Separate logical steps within
 functions and tests with blank lines.
 Prefer `TypedDict` for dictionaries with a known set of fields.
 Use `snake_case` for modules, functions, and variables, `PascalCase` for

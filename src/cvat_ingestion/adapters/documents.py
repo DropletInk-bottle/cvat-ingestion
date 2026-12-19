@@ -1,11 +1,11 @@
-import re
-from collections.abc import Iterable, Iterator
-from pathlib import Path
+lazy import re
+lazy from collections.abc import Iterable, Iterator
+lazy from pathlib import Path
 
-from PIL import Image, ImageOps, ImageSequence
+lazy from PIL import Image, ImageOps, ImageSequence
 
-from cvat_ingestion.adapters.commands import run
-from cvat_ingestion.domain.models import IngestionError, PageImage
+lazy from cvat_ingestion.adapters.commands import run
+lazy from cvat_ingestion.domain.models import IngestionError, PageImage
 
 SUPPORTED = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".pdf"}
 

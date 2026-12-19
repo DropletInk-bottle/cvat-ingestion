@@ -1,14 +1,14 @@
-import json
-import sys
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import MagicMock
-from xml.etree import ElementTree as ET
+lazy import json
+lazy import sys
+lazy from pathlib import Path
+lazy from types import SimpleNamespace
+lazy from unittest.mock import MagicMock
+lazy from xml.etree import ElementTree as ET
 
 import pytest
 
-from cvat_ingestion import ExportResult, Pipeline, UploadError
-from cvat_ingestion.adapters.upload import CVATUploader
+lazy from cvat_ingestion import ExportResult, Pipeline, UploadError
+lazy from cvat_ingestion.adapters.upload import CVATUploader
 
 
 @pytest.fixture

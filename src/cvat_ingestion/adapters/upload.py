@@ -1,15 +1,15 @@
-import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any, TypedDict
-from zipfile import ZipFile
+lazy import json
+lazy from pathlib import Path
+lazy from tempfile import TemporaryDirectory
+lazy from zipfile import ZipFile
 
 lazy from cvat_sdk import make_client  # ty: ignore[import-not-found]
 
 from cvat_ingestion.adapters.cvat import LabelSpec
-from cvat_ingestion.domain.models import ExportResult, UploadError, UploadResult
+lazy from cvat_ingestion.domain.models import ExportResult, UploadError, UploadResult
 
 
 class StandaloneTaskSpec(TypedDict):

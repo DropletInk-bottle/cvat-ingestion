@@ -1,11 +1,11 @@
-from pathlib import Path
 from shutil import which
+lazy from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw, ImageFont
+lazy from PIL import Image, ImageDraw, ImageFont
 
-from cvat_ingestion import AnnotationLevel, OCRConfig, Pipeline
-from cvat_ingestion.adapters import documents
+lazy from cvat_ingestion import AnnotationLevel, OCRConfig, Pipeline
+lazy from cvat_ingestion.adapters import documents
 
 
 def test_render_pdf(

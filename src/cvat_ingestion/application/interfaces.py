@@ -1,8 +1,8 @@
-from collections.abc import Callable, Iterable
-from pathlib import Path
 from typing import Protocol
+lazy from collections.abc import Callable, Iterable
+lazy from pathlib import Path
 
-from cvat_ingestion.domain.models import (
+lazy from cvat_ingestion.domain.models import (
     Dataset,
     ExportResult,
     OCRConfig,

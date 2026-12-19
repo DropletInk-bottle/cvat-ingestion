@@ -1,7 +1,7 @@
-import re
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+lazy import re
 
 
 class IngestionError(Exception):

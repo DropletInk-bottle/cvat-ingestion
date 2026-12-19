@@ -1,17 +1,17 @@
-import json
 from itertools import combinations
-from pathlib import Path
-from xml.etree import ElementTree as ET
-from zipfile import ZipFile
+lazy import json
+lazy from pathlib import Path
+lazy from xml.etree import ElementTree as ET
+lazy from zipfile import ZipFile
 
 import pytest
-from PIL import Image
-from typer.testing import CliRunner
+lazy from PIL import Image
+lazy from typer.testing import CliRunner
 
 from cvat_ingestion import AnnotationLevel as Level
-from cvat_ingestion import OCRConfig, Pipeline
-from cvat_ingestion.adapters import tesseract
-from cvat_ingestion.frontends.cli import app
+lazy from cvat_ingestion import OCRConfig, Pipeline
+lazy from cvat_ingestion.adapters import tesseract
+lazy from cvat_ingestion.frontends.cli import app
 
 
 @pytest.mark.parametrize(

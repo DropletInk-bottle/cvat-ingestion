@@ -1,5 +1,5 @@
-from cvat_ingestion.application.pipeline import Pipeline
-from cvat_ingestion.domain.models import (
+lazy from cvat_ingestion.application.pipeline import Pipeline
+lazy from cvat_ingestion.domain.models import (
     AnnotationLevel,
     Box,
     Dataset,

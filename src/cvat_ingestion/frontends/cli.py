@@ -1,10 +1,10 @@
-import os
 from pathlib import Path
-from typing import Annotated
+lazy import os
+lazy from typing import Annotated
 
 import typer
 
-from cvat_ingestion import (
+lazy from cvat_ingestion import (
     AnnotationLevel,
     IngestionError,
     OCRConfig,

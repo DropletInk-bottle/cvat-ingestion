@@ -1,7 +1,7 @@
-import os
-import subprocess
+lazy import os
+lazy import subprocess
 
-from cvat_ingestion.domain.models import IngestionError
+lazy from cvat_ingestion.domain.models import IngestionError
 
 
 def run(*args: str) -> str:

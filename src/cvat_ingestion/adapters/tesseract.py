@@ -1,9 +1,15 @@
-import csv
-from collections.abc import Iterator
-from io import StringIO
+lazy import csv
+lazy from collections.abc import Iterator
+lazy from io import StringIO
 
-from cvat_ingestion.adapters.commands import run
-from cvat_ingestion.domain.models import Box, IngestionError, OCRConfig, PageImage, Word
+lazy from cvat_ingestion.adapters.commands import run
+lazy from cvat_ingestion.domain.models import (
+    Box,
+    IngestionError,
+    OCRConfig,
+    PageImage,
+    Word,
+)
 
 
 def parse_tsv(tsv: str) -> Iterator[Word]:

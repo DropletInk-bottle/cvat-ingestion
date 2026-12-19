@@ -1,8 +1,14 @@
-from collections.abc import Iterable
-from statistics import fmean
+lazy from collections.abc import Iterable
+lazy from statistics import fmean
 
-from cvat_ingestion.domain.models import AnnotationLevel as Level
-from cvat_ingestion.domain.models import Box, IngestionError, PageImage, Region, Word
+lazy from cvat_ingestion.domain.models import AnnotationLevel as Level
+lazy from cvat_ingestion.domain.models import (
+    Box,
+    IngestionError,
+    PageImage,
+    Region,
+    Word,
+)
 
 
 def aggregate(

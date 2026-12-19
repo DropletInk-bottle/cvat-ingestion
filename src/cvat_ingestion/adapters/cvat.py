@@ -1,13 +1,18 @@
-import json
-import re
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Literal, TypedDict
-from xml.etree import ElementTree as ET
-from zipfile import ZIP_DEFLATED, ZipFile
+lazy import json
+lazy import re
+lazy from pathlib import Path
+lazy from tempfile import TemporaryDirectory
+lazy from xml.etree import ElementTree as ET
+lazy from zipfile import ZIP_DEFLATED, ZipFile
 
 from cvat_ingestion.domain.models import AnnotationLevel as Level
-from cvat_ingestion.domain.models import Dataset, ExportResult, IngestionError, Region
+lazy from cvat_ingestion.domain.models import (
+    Dataset,
+    ExportResult,
+    IngestionError,
+    Region,
+)
 
 COLORS = {Level.WORD: "#23a455", Level.LINE: "#2575de", Level.PARAGRAPH: "#e48125"}
 Z_ORDER = {Level.WORD: "2", Level.LINE: "1", Level.PARAGRAPH: "0"}

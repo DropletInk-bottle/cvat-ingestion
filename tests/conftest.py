@@ -1,10 +1,10 @@
-from pathlib import Path
+lazy from pathlib import Path
 
 import pytest
-from PIL import Image
+lazy from PIL import Image
 
-from cvat_ingestion import OCRConfig, PageImage, Pipeline, Word
-from cvat_ingestion.adapters.tesseract import parse_tsv
+lazy from cvat_ingestion import OCRConfig, PageImage, Pipeline, Word
+lazy from cvat_ingestion.adapters.tesseract import parse_tsv
 
 
 @pytest.fixture

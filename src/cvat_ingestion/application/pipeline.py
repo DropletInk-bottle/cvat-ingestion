@@ -1,11 +1,11 @@
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Self
+lazy from collections.abc import Generator, Iterable
+lazy from pathlib import Path
+lazy from tempfile import TemporaryDirectory
+lazy from typing import Self
 
-from cvat_ingestion.application.hierarchy import hierarchy
 from cvat_ingestion.application.interfaces import (
     AnnotationExporter,
     DatasetUploader,
@@ -13,18 +13,19 @@ from cvat_ingestion.application.interfaces import (
     OCREngine,
     Reporter,
 )
-from cvat_ingestion.domain.models import (
+from cvat_ingestion.domain.models import OCRConfig
+lazy from cvat_ingestion.adapters.cvat import CVATExporter
+lazy from cvat_ingestion.adapters.documents import FileLoader
+lazy from cvat_ingestion.adapters.tesseract import Tesseract
+lazy from cvat_ingestion.application.hierarchy import hierarchy
+lazy from cvat_ingestion.domain.models import (
     Dataset,
     ExportResult,
     IngestionError,
-    OCRConfig,
     Page,
     Progress,
     UploadResult,
 )
-lazy from cvat_ingestion.adapters.cvat import CVATExporter
-lazy from cvat_ingestion.adapters.documents import FileLoader
-lazy from cvat_ingestion.adapters.tesseract import Tesseract
 
 DEFAULT_CONFIG = OCRConfig()
 
