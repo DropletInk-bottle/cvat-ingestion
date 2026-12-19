@@ -1,0 +1,116 @@
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any, TypedDict
+from zipfile import ZipFile
+
+from cvat_ingestion.adapters.cvat import LabelSpec
+from cvat_ingestion.domain.models import ExportResult, UploadError, UploadResult
+
+try:
+    from cvat_sdk import make_client  # ty: ignore[import-not-found]
+except ImportError:
+    make_client = None
+
+
+class StandaloneTaskSpec(TypedDict):
+    name: str
+    labels: list[LabelSpec]
+
+
+class ProjectTaskSpec(TypedDict):
+    name: str
+    project_id: int
+
+
+def validate_labels(existing: list[Any], required: list[LabelSpec]) -> None:
+    by_name = {label.name: label for label in existing}
+
+    for spec in required:
+        label = by_name.get(spec["name"])
+        if label is None or getattr(label.type, "value", label.type) not in (
+            "rectangle",
+            "any",
+        ):
+            raise UploadError(f"Project needs a rectangle label named {spec['name']}.")
+
+        attrs = {a.name: a for a in label.attributes}
+        for expected in spec["attributes"]:
+            attr = attrs.get(expected["name"])
+            if (
+                attr is None
+                or getattr(attr.input_type, "value", attr.input_type)
+                != expected["input_type"]
+            ):
+                raise UploadError(
+                    f"Project needs {label.name}.{expected['name']} as {expected['input_type']}."
+                )
+
+
+@dataclass
+class CVATUploader:
+    host: str
+    token: str = field(repr=False)
+    client_factory: Callable[..., Any] | None = None
+
+    def upload(
+        self, result: ExportResult, task_name: str, project_id: int | None = None
+    ) -> UploadResult:
+        if not self.host or not self.token:
+            raise UploadError("Provide a CVAT host and access token.")
+
+        factory = self.client_factory or make_client
+        if factory is None:
+            raise UploadError(
+                "Upload requires the CVAT SDK. Run uv run --with cvat-sdk cvat-ingest …"
+            )
+
+        task_id = None
+        host = self.host.rstrip("/")
+
+        try:
+            labels: list[LabelSpec] = json.loads(
+                result.labels.read_text(encoding="utf-8")
+            )
+            with (
+                factory(host=host, access_token=self.token) as client,
+                TemporaryDirectory() as directory,
+            ):
+                spec: StandaloneTaskSpec | ProjectTaskSpec
+                if project_id is None:
+                    spec = {"name": task_name, "labels": labels}
+                else:
+                    validate_labels(
+                        client.projects.retrieve(project_id).get_labels(), labels
+                    )
+                    spec = {"name": task_name, "project_id": project_id}
+
+                with ZipFile(result.archive) as archive:
+                    images = sorted(
+                        archive.extract(name, directory)
+                        for name in archive.namelist()
+                        if name.startswith("images/") and name.endswith(".png")
+                    )
+                    xml = Path(archive.extract("annotations.xml", directory))
+
+                if not images:
+                    raise UploadError("No images found in the dataset.")
+
+                task = client.tasks.create(spec)
+                task_id = int(task.id)
+                task.upload_data(images, params={"image_quality": 100})
+                task.import_annotations("CVAT 1.1", xml)
+
+                return UploadResult(task_id, f"{host}/tasks/{task_id}")
+        except UploadError:
+            raise
+        except Exception as exc:
+            location = (
+                f" Inspect {host}/tasks/{task_id}." if task_id is not None else ""
+            )
+            detail = str(exc).replace(self.token, "[redacted]")
+            raise UploadError(
+                f"CVAT upload failed: {detail}.{location}", task_id
+            ) from exc
