@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVAT ingestion · Architecture guide</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f0;color:#162f31;font:16px/1.55 system-ui,sans-serif}
+main,nav{max-width:1060px;margin:auto;padding:0 5%}
+nav,.row,.tabs{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+nav{padding-block:20px;font-size:14px}
+nav strong{margin-right:auto}
+a{color:#08695e;text-underline-offset:4px}
+header{background:#123638;color:white;padding:44px 0 48px}
+h1,h2,h3,p{margin:0 0 14px}
+h1,h2{letter-spacing:-.045em;line-height:1.12}
+h1{font-size:clamp(34px,5vw,58px)}
+h2{font-size:clamp(28px,4vw,38px)}
+p{max-width:72ch}
+header p{color:#c4deda;font-size:18px}
+small,code,pre,.tag{font:14px/1.55 ui-monospace,monospace}
+.tag{display:block;color:#087564;font-weight:bold;letter-spacing:.09em;font-size:12px;margin-bottom:12px;text-transform:uppercase}
+header .tag{color:#94e6c3}
+section{padding:44px 0;border-bottom:1px solid #cbd7d2}
+.flow{display:flex;align-items:stretch;gap:30px;margin-top:30px}
+.step{position:relative;flex:1;border:1px solid #53807a;border-radius:12px;padding:18px;background:#1c4547}
+.step+ .step:before{content:"→";position:absolute;left:-26px;top:39%;color:#94e6c3;font-size:21px}
+.step:last-child{border-style:dashed}
+.step b{display:block;font-size:21px}
+.step small{color:#9be9cb}
+.step div{margin:7px 0 16px;color:#ebf5f3}
+.step code{display:block;color:#ffe19b}
+.panel,details{border:1px solid #d0dbd5;border-radius:14px;background:white;margin-top:20px}
+.panel{padding:clamp(14px,3vw,30px)}
+.tabs{gap:6px}
+button{border:1px solid #c2d3ce;border-radius:8px;padding:8px 13px;font:inherit;font-weight:600;background:white;color:#19534e;cursor:pointer}
+button:hover{background:#ebf6f1}
+button[aria-pressed=true]{background:#096a5b;color:white;border-color:#096a5b}
+.row{justify-content:space-between}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;margin-top:22px}
+svg{width:100%;display:block;background:#faf8ef;border-radius:10px}
+svg text{fill:#243c3f}
+svg rect{fill:none;stroke-width:2.5}
+svg g[hidden]{display:none}
+#count{font-size:22px;font-weight:bold}
+#command{display:block;margin-top:12px;color:#096a5b}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:bold;margin-top:10px}
+.legend span:before{content:"□ ";font-size:19px}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.node{border-radius:9px;padding:14px;background:#edf2f6;text-align:center}
+.node b,.node code{display:block}
+.wide{grid-column:1/-1}
+.core{background:#d4f2e5}
+.arrow{text-align:center;font-size:14px;color:#446562}
+.adapters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.adapters .node{background:#fff1d1;font-size:14px;padding:12px 5px}
+.adapters code{font-size:13px}
+details{padding:15px 18px;margin-top:10px}
+summary{cursor:pointer;font-weight:650}
+details p{margin:12px 0 0}
+pre{background:#123638;color:#d4f2e5;border-radius:10px;overflow:auto;padding:20px}
+pre em{color:#ffe19b;font-style:normal}
+footer{padding:24px 0 50px}
+code{overflow-wrap:anywhere}
+@media(max-width:780px){
+.flow{flex-direction:column}
+.step+ .step:before{content:"↓";left:48%;top:-34px}
+.step div{margin:4px 0}
+.demo{grid-template-columns:1fr}
+.adapters{grid-template-columns:1fr 1fr}
+nav{gap:12px}
+nav strong{width:100%}
+.map{gap:8px}
+.node{padding:10px 5px}
+}
+@media print{section,.panel,.step,pre{break-inside:avoid}nav,.tabs{display:none}*{print-color-adjust:exact}}
+</style>
+<nav id="top"><strong>CVAT ingestion / Architecture</strong><a href="#levels">Boxes</a><a href="#layers">Components</a><a href="#lifetime">Files</a><a href="#source">Code</a></nav>
+<header><main>
+<span class="tag">01 &nbsp; / &nbsp; The pipeline</span>
+<h1>From a scan to editable text</h1>
+<p>Start with a PDF, image or folder. The pipeline recognizes text once per page, then turns the results into rectangles you can review in CVAT.</p>
+<div class="flow">
+<div class="step"><small>01 / Local</small><b>Process</b><div>Render pages as PNGs. Run Tesseract and group words into lines and paragraphs.</div><code>↓ Dataset</code></div>
+<div class="step"><small>02 / Local</small><b>Export</b><div>Choose which boxes to keep. Save the exact images used for OCR alongside their annotations.</div><code>↓ ZIP + labels JSON</code></div>
+<div class="step"><small>03 / Optional</small><b>Upload</b><div>Create a CVAT task, upload the images and import the XML. You can also import the files manually.</div><code>↓ Task ID + URL</code></div>
+</div>
+</main></header>
+<main>
+<section id="levels">
+<span class="tag">02 &nbsp; / &nbsp; One page, one OCR pass</span>
+<h2>Which boxes reach CVAT?</h2>
+<p>Switch the export level for the first paragraph in <code>tests/fixtures/bengali.tsv</code>. The recognized words stay the same.</p>
+<div class="panel">
+<div class="row"><div class="tabs" role="group" aria-label="Export level">
+<button aria-pressed="true">Word</button><button aria-pressed="false">Line</button><button aria-pressed="false">Paragraph</button><button aria-pressed="false">All</button>
+</div><small>OCR passes &nbsp; 1</small></div>
+<div class="demo">
+<div>
+<svg viewBox="0 0 420 213" role="img" aria-label="Illustration of three Bengali words across two lines within a paragraph">
+<g font-size="36" lang="bn"><text x="43" y="80">আমি</text><text x="197" y="80">বাংলায়</text><text x="76" y="166">লিখি।</text></g>
+<g id="paragraph" stroke="#894ba6" hidden><rect x="13" y="12" width="392" height="189" rx="5"/></g>
+<g id="line" stroke="#02805b" hidden><rect x="22" y="21" width="374" height="85" rx="4"/><rect x="55" y="115" width="146" height="77" rx="4"/></g>
+<g id="word" stroke="#2364cb"><rect x="31" y="30" width="129" height="67"/><rect x="185" y="32" width="202" height="63"/><rect x="64" y="124" width="128" height="59"/></g>
+</svg>
+<div class="legend"><span style="color:#2364cb">Word</span><span style="color:#027350">Line</span><span style="color:#894ba6">Paragraph</span></div>
+</div>
+<div aria-live="polite"><div id="count">3 word boxes</div>
+<div id="explain">Each word keeps its own coordinates and confidence score. The three scores are 90, 50 and 10. This is the default export.</div>
+<code id="command">--level word</code></div>
+</div>
+</div>
+<p style="margin-top:16px">The illustration offsets overlapping borders for clarity. In the export, each parent box fits its words exactly. Regions share line and paragraph IDs, but editing a word in CVAT leaves its parent text unchanged.</p>
+</section>
+<section id="layers">
+<span class="tag">03 &nbsp; / &nbsp; Component map</span>
+<h2>Who calls whom?</h2>
+<p>Both entry points use the same Python pipeline. Each adapter handles one external integration. The small names above the adapters are Python protocols that define what the pipeline can ask them to do.</p>
+<div class="panel map">
+<div class="node"><b>Command line</b><code>cvat-ingest</code></div>
+<div class="node"><b>Python caller</b><code>from cvat_ingestion import Pipeline</code></div>
+<div class="wide arrow">↓ &nbsp; inputs + OCRConfig &nbsp; ↓</div>
+<div class="node wide core"><b>Pipeline</b>Coordinates processing, export and optional upload<br>Calls <code style="display:inline">hierarchy()</code> to build all three annotation levels</div>
+<div class="wide arrow">↓ &nbsp; calls through protocols &nbsp; ↓</div>
+<div class="wide adapters">
+<div class="node"><code>DocumentLoader</code><b>FileLoader</b>Poppler + Pillow</div>
+<div class="node"><code>OCREngine</code><b>Tesseract</b>TSV word rows</div>
+<div class="node"><code>AnnotationExporter</code><b>CVATExporter</b>XML, ZIP + JSON</div>
+<div class="node"><code>DatasetUploader</code><b>CVATUploader</b>CVAT SDK</div>
+</div>
+<div class="node wide"><b>Shared domain models</b><code>PageImage + Word → Region → Page → Dataset</code></div>
+</div>
+<h3 style="margin-top:24px">Follow one page through the code</h3>
+<details open><summary>1. FileLoader prepares a PageImage</summary><p>Poppler renders PDFs at 300 DPI by default. Pillow handles image files and individual TIFF frames. Each temporary PNG has a source path, page number and dimensions so the pipeline can track where it came from.</p></details>
+<details><summary>2. Tesseract returns Word objects</summary><p>The adapter reads nonempty word rows from Tesseract’s tab-separated output. Each Word carries text, confidence, a bounding box and the original block, paragraph and line numbers. Bengali is the default language.</p></details>
+<details><summary>3. The hierarchy builder creates Regions</summary><p>Tesseract can reuse paragraph numbers in different blocks. The builder groups by block and paragraph together, then by line. It joins words with spaces and lines with newlines. Each page stores a flat list of regions with relationship IDs and reading order per level.</p></details>
+<details><summary>4. Pipeline collects pages into a Dataset</summary><p>The CLI runs OCR on up to four pages at once by default. Use <code>--workers 1</code> for sequential processing. The Python API defaults to one worker. Progress follows submission order and results stay in input order. A blank page stays in the dataset with a warning. If there are no supported pages, processing stops with an IngestionError.</p></details>
+<details><summary>5. The exporter writes files for review</summary><p>CVATExporter filters regions by the requested levels. The boxes-only option leaves transcription fields empty. The exporter returns paths and counts in an ExportResult. For direct upload, the SDK creates a task with the generated labels or checks that an existing project has compatible labels first.</p></details>
+</section>
+<section id="lifetime">
+<span class="tag">04 &nbsp; / &nbsp; File lifetime</span>
+<h2>When do the images disappear?</h2>
+<p>Export inside the <code>with</code> block. The dataset points to temporary page images that Python removes when the block ends.</p>
+<pre>from cvat_ingestion import Pipeline
+
+pipeline = Pipeline.default()
+
+with pipeline.process(["book.pdf"]) as dataset:
+    <em>result = pipeline.export(dataset, "dataset.zip")</em>
+
+print(result.archive, result.labels)</pre>
+<div class="map panel">
+<div class="node"><b>Temporary workspace</b><code>page_00000001.png</code><code>page_00000002.png</code>Removed on exit</div>
+<div class="node core"><b>Saved output</b><code>dataset.zip</code><code>dataset.labels.json</code>Available after exit</div>
+<div class="arrow wide">Inside the ZIP</div>
+<div class="node"><b>annotations.xml</b>Rectangles and attributes</div>
+<div class="node"><b>images/</b>Copies of the OCR pages</div>
+</div>
+<p style="margin-top:16px">The optional uploader reads the saved files. If the server is unavailable, the local export is still available for manual import.</p>
+</section>
+<section id="source">
+<span class="tag">05 &nbsp; / &nbsp; Reading guide</span>
+<h2>Where to start in the repository</h2>
+<p>These links open the source files when this guide is in the repository root.</p>
+<div id="links">
+<p><a href="src/cvat_ingestion/application/pipeline.py">application/pipeline.py</a> — Start here for the execution order and default adapters.</p>
+<p><a href="src/cvat_ingestion/domain/models.py">domain/models.py</a> — Inspect data fields, validation and errors.</p>
+<p><a href="src/cvat_ingestion/application/hierarchy.py">application/hierarchy.py</a> — Trace how words become rectangles.</p>
+<p><a href="src/cvat_ingestion/application/interfaces.py">application/interfaces.py</a> — Find the contract for a replacement OCR engine or exporter.</p>
+<p><a href="src/cvat_ingestion/adapters/documents.py">documents.py</a> · <a href="src/cvat_ingestion/adapters/tesseract.py">tesseract.py</a> · <a href="src/cvat_ingestion/adapters/commands.py">commands.py</a> — Follow the external tools.</p>
+<p><a href="src/cvat_ingestion/adapters/cvat.py">cvat.py</a> · <a href="src/cvat_ingestion/adapters/upload.py">upload.py</a> — Inspect XML generation and task creation.</p>
+<p><a href="src/cvat_ingestion/frontends/cli.py">frontends/cli.py</a> — See how flags, credentials and terminal output fit together.</p>
+</div>
+</section>
+<footer><a href="#top">↑ Back to overview</a></footer>
+</main>
+<script>
+const buttons = document.querySelectorAll('.tabs button');
+const descriptions = {
+  word: [document.querySelector('#count').textContent, document.querySelector('#explain').textContent],
+  line: ['2 line boxes', 'The first line combines two words. Their mean confidence is 70. The second line has one word with confidence 10.'],
+  paragraph: ['1 paragraph box', 'The two lines share one box. Confidence averages all three words, so (90 + 50 + 10) ÷ 3 gives 50.'],
+  all: ['6 boxes in total', 'Three word boxes, two line boxes and one paragraph box overlap. CVAT can display or hide each label independently.']
+};
+for (const button of buttons) {
+  button.addEventListener('click', () => {
+    const level = button.textContent.toLowerCase();
+    for (const item of buttons) item.setAttribute('aria-pressed', item === button);
+    for (const group of document.querySelectorAll('svg g[id]')) {
+      group.toggleAttribute('hidden', level !== 'all' && group.id !== level);
+    }
+    document.querySelector('#count').textContent = descriptions[level][0];
+    document.querySelector('#explain').textContent = descriptions[level][1];
+    document.querySelector('#command').textContent = '--level ' + level;
+  });
+}
+</script>
+</html>
