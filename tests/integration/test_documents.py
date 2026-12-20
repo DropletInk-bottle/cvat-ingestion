@@ -56,7 +56,7 @@ def test_live_pdf(tmp_path: Path) -> None:
     page.save(source, resolution=150, save_all=True, append_images=[page])
 
     with Pipeline.default().process(
-        [source], OCRConfig(languages=("eng", "ben"), dpi=150, psm=6)
+        [source], OCRConfig(languages=("eng", "ben"), dpi=150, psm=6, workers=2)
     ) as data:
         assert len(data.pages) == 2
 

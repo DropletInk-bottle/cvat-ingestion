@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 lazy from collections.abc import Generator, Iterable
+lazy from concurrent.futures import ThreadPoolExecutor
 lazy from pathlib import Path
 lazy from tempfile import TemporaryDirectory
 lazy from typing import Self
@@ -23,6 +24,7 @@ lazy from cvat_ingestion.domain.models import (
     ExportResult,
     IngestionError,
     Page,
+    PageImage,
     Progress,
     UploadResult,
 )
@@ -50,6 +52,24 @@ class Pipeline:
             report or (lambda event: None),
         )
 
+    def _pages(self, images: Iterable[PageImage], config: OCRConfig) -> Iterable[Page]:
+        def pending() -> Iterable[PageImage]:
+            for i, image in enumerate(images, 1):
+                self.report(Progress("ocr", i, image.source))
+                yield image
+
+        def recognize(image: PageImage) -> Page:
+            return Page(image, hierarchy(image, self.engine.recognize(image, config)))
+
+        if config.workers == 1:
+            yield from map(recognize, pending())
+            return
+
+        # Keep loading and reporting on the caller thread. Ordered map bounds
+        # read-ahead and joins workers before the workspace can be removed.
+        with ThreadPoolExecutor(max_workers=config.workers) as pool:
+            yield from pool.map(recognize, pending(), buffersize=config.workers)
+
     @contextmanager
     def process(
         self, inputs: Iterable[str | Path], config: OCRConfig = DEFAULT_CONFIG
@@ -61,16 +81,14 @@ class Pipeline:
             self.report(Progress("loading"))
             images = self.loader.load(map(Path, inputs), Path(workspace), config.dpi)
 
-            for i, image in enumerate(images, 1):
-                self.report(Progress("ocr", i, image.source))
-                regions = hierarchy(image, self.engine.recognize(image, config))
-
-                if not regions:
+            for page in self._pages(images, config):
+                if not page.regions:
+                    image = page.image
                     warnings.append(
                         f"No text detected on {image.source} page {image.source_page}"
                     )
 
-                pages.append(Page(image, regions))
+                pages.append(page)
 
             if not pages:
                 raise IngestionError("No supported pages found.")

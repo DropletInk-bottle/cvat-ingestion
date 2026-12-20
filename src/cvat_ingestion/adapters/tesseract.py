@@ -1,6 +1,7 @@
 lazy import csv
 lazy from collections.abc import Iterator
 lazy from io import StringIO
+lazy from threading import Lock
 
 lazy from cvat_ingestion.adapters.commands import run
 lazy from cvat_ingestion.domain.models import (
@@ -51,10 +52,12 @@ def parse_tsv(tsv: str) -> Iterator[Word]:
 class Tesseract:
     def __init__(self) -> None:
         self._languages: set[str] | None = None
+        self._lock = Lock()
 
     def recognize(self, image: PageImage, config: OCRConfig) -> Iterator[Word]:
-        if self._languages is None:
-            self._languages = set(run("tesseract", "--list-langs").splitlines())
+        with self._lock:
+            if self._languages is None:
+                self._languages = set(run("tesseract", "--list-langs").splitlines())
 
         missing = set(config.languages) - self._languages
         if config.psm in (1, 12) and "osd" not in self._languages:
@@ -74,6 +77,8 @@ class Tesseract:
             "--psm",
             str(config.psm),
             "tsv",
+            # Avoid multiplying OpenMP threads by the number of active pages.
+            env={"OMP_THREAD_LIMIT": "1"} if config.workers > 1 else None,
         )
 
         yield from parse_tsv(tsv)

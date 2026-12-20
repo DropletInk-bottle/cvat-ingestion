@@ -1,11 +1,19 @@
 lazy from dataclasses import replace
 lazy from pathlib import Path
+lazy from threading import Event
 lazy from unittest.mock import Mock
 
 import pytest
 
 lazy from cvat_ingestion import AnnotationLevel as Level
-lazy from cvat_ingestion import Box, IngestionError, OCRConfig, Pipeline
+lazy from cvat_ingestion import (
+    Box,
+    IngestionError,
+    OCRConfig,
+    PageImage,
+    Pipeline,
+    Word,
+)
 lazy from cvat_ingestion.adapters.tesseract import parse_tsv
 
 
@@ -50,6 +58,8 @@ def test_hierarchy_and_reuse(pipeline: Pipeline, tmp_path: Path, image: Path) ->
         {"levels": ()},
         {"psm": 2},
         {"dpi": 0},
+        {"workers": 0},
+        {"workers": -1},
         {"languages": ("ben+eng",)},
     ],
 )
@@ -76,3 +86,48 @@ def test_workspace_cleanup_on_failure(pipeline: Pipeline, image: Path) -> None:
         pipeline.export(data, format="unknown")
 
     assert not path.exists()
+
+
+def test_parallel_pages_keep_input_order(pipeline: Pipeline, image: Path) -> None:
+    second_done = Event()
+    finished = []
+    events = []
+
+    class Engine:
+        def recognize(self, image: PageImage, config: OCRConfig) -> list[Word]:
+            name = image.path.name
+            if name == "page_00000001.png":
+                assert second_done.wait(timeout=5)
+
+            finished.append(name)
+            second_done.set()
+            return [Word(Box(0, 0, 1, 1), name, 90, 1, 1, 1)]
+
+    pipeline.engine = Engine()
+    pipeline.report = events.append
+
+    with pipeline.process([image, image], OCRConfig(workers=2)) as data:
+        expected = ["page_00000001.png", "page_00000002.png"]
+        assert finished == expected[::-1]
+        assert [p.image.path.name for p in data.pages] == expected
+        assert [p.regions[0].text for p in data.pages] == expected
+        assert [e.page for e in events if e.stage == "ocr"] == [1, 2]
+
+
+def test_parallel_failure_cleans_workspace(pipeline: Pipeline, image: Path) -> None:
+    paths = []
+
+    class Engine:
+        def recognize(self, image: PageImage, config: OCRConfig) -> list[Word]:
+            paths.append(image.path)
+            raise IngestionError("OCR failed")
+
+    pipeline.engine = Engine()
+
+    with (
+        pytest.raises(IngestionError, match="OCR failed"),
+        pipeline.process([image, image], OCRConfig(workers=2)),
+    ):
+        pytest.fail("Expected worker failure")
+
+    assert paths and all(not path.parent.exists() for path in paths)

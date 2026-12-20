@@ -27,8 +27,12 @@ class OCRConfig:
     dpi: int = 300
     psm: int = 3
     boxes_only: bool = False
+    workers: int = 1
 
     def __post_init__(self) -> None:
+        if self.workers < 1:
+            raise IngestionError("Use at least one OCR worker.")
+
         if not self.languages or any(
             not re.fullmatch(r"\w+(?:[./-]\w+)*", lang) for lang in self.languages
         ):

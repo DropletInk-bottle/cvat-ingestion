@@ -41,7 +41,12 @@ uv run cvat-ingest page.jpg --level word,line --boxes-only --output boxes.zip
 uv run cvat-ingest book.pdf --level paragraph --dpi 300 --psm 3
 ```
 
-Inputs are processed in argument order. Directories are searched recursively
+The CLI runs OCR on up to four pages concurrently, limited by the available
+CPU count. Set `--workers 2` to reduce memory use or `--workers 1` to run
+sequentially. With multiple workers each Tesseract process uses one OpenMP
+thread. Progress reports when pages are queued for OCR.
+
+The export preserves argument order even when pages finish out of order. Directories are searched recursively
 in sorted path order. Supported inputs are PDF, JPEG, PNG and TIFF, including
 multipage TIFF. PDF resolution defaults to 300 DPI. Tesseract segmentation
 defaults to 3 (automatic layout). Try 6 for a single uniform text block.
@@ -116,6 +121,10 @@ with pipeline.process(["manuscript.pdf"], config) as dataset:
     blank = replace(dataset, config=replace(config, boxes_only=True))
     pipeline.export(blank, destination="manual.zip")
 ```
+
+The Python API defaults to one worker. Set `OCRConfig(workers=4)` for parallel
+OCR. Custom engines must support concurrent calls on the same instance when
+using multiple workers. Progress callbacks run on the calling thread.
 
 Export inside the context while normalized page files exist. The exported
 files persist after cleanup. Pass `report=` to receive progress events.

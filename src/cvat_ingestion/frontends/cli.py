@@ -47,6 +47,12 @@ def main(
     ] = "word",
     dpi: Annotated[int, typer.Option(help="PDF render resolution.")] = 300,
     psm: Annotated[int, typer.Option(help="Tesseract page segmentation mode.")] = 3,
+    workers: Annotated[
+        int | None,
+        typer.Option(
+            min=1, help="Concurrent OCR pages (default: available CPUs, up to 4)."
+        ),
+    ] = None,
     boxes_only: Annotated[
         bool, typer.Option("--boxes-only", help="Leave transcriptions empty.")
     ] = False,
@@ -65,7 +71,14 @@ def main(
             raise IngestionError("--project-id and --task-name require --upload.")
 
         config = OCRConfig(
-            tuple(lang.split("+")), parse_levels(level), dpi, psm, boxes_only
+            tuple(lang.split("+")),
+            parse_levels(level),
+            dpi,
+            psm,
+            boxes_only,
+            workers=workers
+            if workers is not None
+            else min(4, os.process_cpu_count() or 1),
         )
 
         uploader = (

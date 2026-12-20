@@ -4,14 +4,14 @@ lazy import subprocess
 lazy from cvat_ingestion.domain.models import IngestionError
 
 
-def run(*args: str) -> str:
+def run(*args: str, env: dict[str, str] | None = None) -> str:
     try:
         process = subprocess.run(
             args,
             capture_output=True,
             check=False,
             encoding="utf-8",
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", **(env or {})},
         )
     except FileNotFoundError as exc:
         package = "tesseract-ocr" if args[0] == "tesseract" else "poppler-utils"

@@ -66,7 +66,10 @@ def test_cli(
 ) -> None:
     calls = []
 
-    def fake(*args: str) -> str:
+    def fake(*args: str, env: dict[str, str] | None = None) -> str:
+        if "--list-langs" not in args:
+            assert env == {"OMP_THREAD_LIMIT": "1"}
+
         calls.append(args)
         return "ben\neng" if "--list-langs" in args else tsv
 
@@ -74,6 +77,8 @@ def test_cli(
     out = tmp_path / "result.zip"
     args = [
         str(image),
+        "--workers",
+        "2",
         "--level",
         "all",
         "--boxes-only",
@@ -107,7 +112,9 @@ def test_blank_pages_orientation_and_duplicate_names(
     monkeypatch.setattr(
         tesseract,
         "run",
-        lambda *args: "ben" if "--list-langs" in args else tsv.splitlines()[0],
+        lambda *args, **kwargs: (
+            "ben" if "--list-langs" in args else tsv.splitlines()[0]
+        ),
     )
 
     source = Image.new("RGB", (120, 100))
@@ -142,7 +149,9 @@ def test_library_cli_parity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        tesseract, "run", lambda *args: "ben" if "--list-langs" in args else tsv
+        tesseract,
+        "run",
+        lambda *args, **kwargs: "ben" if "--list-langs" in args else tsv,
     )
 
     output = tmp_path / "result.zip"
@@ -167,7 +176,9 @@ def test_keep_export_when_upload_fails(
 ) -> None:
     monkeypatch.delenv("CVAT_ACCESS_TOKEN", raising=False)
     monkeypatch.setattr(
-        tesseract, "run", lambda *args: "ben" if "--list-langs" in args else tsv
+        tesseract,
+        "run",
+        lambda *args, **kwargs: "ben" if "--list-langs" in args else tsv,
     )
 
     output = tmp_path / "keep.zip"
