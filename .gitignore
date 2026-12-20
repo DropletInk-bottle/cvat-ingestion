@@ -7,3 +7,6 @@ dist/
 .env
 *.zip
 *.labels.json
+
+.coverage
+coverage.xml
