@@ -29,6 +29,12 @@ def test_levels(
     labels = json.loads(result.labels.read_text())
     assert [l["name"] for l in labels] == list(levels)
 
+    for label in labels:
+        attrs = {attr["name"]: attr for attr in label["attributes"]}
+        assert all(attr["values"] for attr in attrs.values())
+        assert attrs["transcription"]["values"] == [""]
+        assert attrs["transcription"]["default_value"] == ""
+
     with ZipFile(result.archive) as archive:
         root = ET.fromstring(archive.read("annotations.xml"))
         assert root.findtext("version") == "1.1"

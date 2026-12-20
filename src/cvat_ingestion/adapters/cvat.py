@@ -43,7 +43,8 @@ def label_schema(levels: tuple[Level, ...]) -> list[LabelSpec]:
                 "input_type": "text",
                 "mutable": False,
                 "default_value": "",
-                "values": [],
+                # CVAT's raw editor requires a value even for blank text.
+                "values": [""],
             }
         ]
 
