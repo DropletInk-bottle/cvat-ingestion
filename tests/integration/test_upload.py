@@ -130,3 +130,85 @@ def test_missing_sdk_reports_install_command(
 
     with pytest.raises(UploadError, match="uv run --with cvat-sdk"):
         uploader.upload(exported, "review")
+
+
+@pytest.mark.parametrize("project_id", [None, 9])
+def test_cli_upload_only(
+    exported: ExportResult, monkeypatch: pytest.MonkeyPatch, project_id: int | None
+) -> None:
+    archive = exported.archive
+    original = (archive.read_bytes(), exported.labels.read_bytes())
+    factory = MagicMock()
+    client = factory.return_value.__enter__.return_value
+    client.projects.retrieve.return_value.get_labels.return_value = json.loads(
+        exported.labels.read_text(), object_hook=lambda obj: SimpleNamespace(**obj)
+    )
+    task = client.tasks.create.return_value
+    task.id = 17
+    monkeypatch.setenv("CVAT_ACCESS_TOKEN", "test-token")
+    monkeypatch.setattr(
+        cli, "CVATUploader", lambda host, token: CVATUploader(host, token, factory)
+    )
+    monkeypatch.setattr(
+        Pipeline, "process", MagicMock(side_effect=AssertionError("Unexpected OCR"))
+    )
+    monkeypatch.setattr(
+        Pipeline, "export", MagicMock(side_effect=AssertionError("Unexpected export"))
+    )
+
+    args = ["--upload-only", str(archive), "--cvat-url", "https://example.test"]
+    if project_id:
+        args.extend(["--project-id", str(project_id), "--task-name", "Review"])
+
+    result = CliRunner().invoke(cli.app, args)
+
+    assert result.exit_code == 0, result.output
+    assert "https://example.test/tasks/17" in result.output
+    spec = client.tasks.create.call_args.args[0]
+    if project_id:
+        assert spec == {"name": "Review", "project_id": project_id}
+    else:
+        assert spec == {"name": "data", "labels": json.loads(original[1])}
+
+    task.upload_data.assert_called_once()
+    task.import_annotations.assert_called_once()
+    assert (archive.read_bytes(), exported.labels.read_bytes()) == original
+
+
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        (["missing.zip"], "missing.zip"),
+        (["data.zip"], "data.labels.json"),
+        (["a.zip", "b.zip"], "exactly one"),
+        (["scan.jpg"], "exactly one"),
+        (["--upload", "data.zip"], "either"),
+    ],
+)
+def test_invalid_upload_only_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str], error: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data.zip").touch()
+    upload = MagicMock()
+    monkeypatch.setattr(Pipeline, "upload", upload)
+
+    result = CliRunner().invoke(cli.app, ["--upload-only", *args])
+
+    assert result.exit_code == 1
+    assert error in result.output
+    upload.assert_not_called()
+
+
+def test_upload_rejects_corrupt_export(exported: ExportResult) -> None:
+    factory = MagicMock()
+    uploader = CVATUploader("https://example.test", "test-token", factory)
+    exported.archive.write_bytes(b"broken")
+    with pytest.raises(UploadError, match="Invalid ZIP"):
+        uploader.upload(exported, "retry")
+
+    exported.labels.write_text("[]")
+    with pytest.raises(UploadError, match="Invalid CVAT label schema"):
+        uploader.upload(exported, "retry")
+
+    factory.assert_not_called()

@@ -6,6 +6,7 @@ import typer
 
 lazy from cvat_ingestion import (
     AnnotationLevel,
+    ExportResult,
     IngestionError,
     OCRConfig,
     Pipeline,
@@ -33,9 +34,25 @@ def progress(event: Progress) -> None:
         typer.echo(event.stage.capitalize(), err=True)
 
 
+def saved_export(inputs: list[Path]) -> ExportResult:
+    if len(inputs) != 1 or inputs[0].suffix.lower() != ".zip":
+        raise IngestionError("--upload-only requires exactly one exported ZIP file.")
+
+    archive = inputs[0]
+    labels = archive.with_suffix(".labels.json")
+    for path in (archive, labels):
+        if not path.is_file():
+            raise IngestionError(f"Missing export file: {path}")
+
+    return ExportResult(archive, labels, counts={})
+
+
 @app.command()
 def main(
-    inputs: Annotated[list[Path], typer.Argument(help="PDFs, images or directories.")],
+    inputs: Annotated[
+        list[Path],
+        typer.Argument(help="PDFs, images, directories or one ZIP with --upload-only."),
+    ],
     lang: Annotated[
         str, typer.Option(help="Tesseract languages, e.g. ben+eng.")
     ] = "ben",
@@ -61,10 +78,17 @@ def main(
     upload: Annotated[
         bool, typer.Option("--upload", help="Create a new CVAT task.")
     ] = False,
+    upload_only: Annotated[
+        bool,
+        typer.Option(
+            "--upload-only",
+            help="Upload an existing ZIP and matching .labels.json without running OCR.",
+        ),
+    ] = False,
     cvat_url: Annotated[
         str,
         typer.Option(
-            "--cvat-url", envvar="CVAT_URL", help="CVAT server URL for --upload."
+            "--cvat-url", envvar="CVAT_URL", help="CVAT server URL for uploads."
         ),
     ] = "http://localhost:8080",
     project_id: Annotated[int | None, typer.Option(min=1)] = None,
@@ -73,8 +97,28 @@ def main(
     """Generate editable OCR annotations and a CVAT label schema."""
 
     try:
-        if not upload and (project_id is not None or task_name is not None):
-            raise IngestionError("--project-id and --task-name require --upload.")
+        if upload and upload_only:
+            raise IngestionError("Use either --upload or --upload-only.")
+
+        if not (upload or upload_only) and (
+            project_id is not None or task_name is not None
+        ):
+            raise IngestionError(
+                "--project-id and --task-name require --upload or --upload-only."
+            )
+
+        uploader = (
+            CVATUploader(cvat_url, os.getenv("CVAT_ACCESS_TOKEN", ""))
+            if upload or upload_only
+            else None
+        )
+        pipeline = Pipeline.default(uploader=uploader, report=progress)
+
+        if upload_only:
+            result = saved_export(inputs)
+            name = task_name or result.archive.stem
+            typer.echo(pipeline.upload(result, name, project_id).url)
+            return
 
         config = OCRConfig(
             tuple(lang.split("+")),
@@ -86,13 +130,6 @@ def main(
             if workers is not None
             else min(4, os.process_cpu_count() or 1),
         )
-
-        uploader = (
-            CVATUploader(cvat_url, os.getenv("CVAT_ACCESS_TOKEN", ""))
-            if upload
-            else None
-        )
-        pipeline = Pipeline.default(uploader=uploader, report=progress)
 
         if format not in pipeline.exporters:
             raise IngestionError(f"Unknown annotation format: {format}")

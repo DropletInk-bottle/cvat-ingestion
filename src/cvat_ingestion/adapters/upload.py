@@ -4,7 +4,7 @@ from typing import Any, TypedDict
 lazy import json
 lazy from pathlib import Path
 lazy from tempfile import TemporaryDirectory
-lazy from zipfile import ZipFile
+lazy from zipfile import BadZipFile, ZipFile
 
 lazy from cvat_sdk import make_client  # ty: ignore[import-not-found]
 
@@ -72,9 +72,22 @@ class CVATUploader:
             labels: list[LabelSpec] = json.loads(
                 result.labels.read_text(encoding="utf-8")
             )
+            if (
+                not isinstance(labels, list)
+                or not labels
+                or not all(
+                    isinstance(label, dict)
+                    and label.get("name")
+                    and isinstance(label.get("attributes"), list)
+                    for label in labels
+                )
+            ):
+                raise UploadError(f"Invalid CVAT label schema: {result.labels}")
+
             with (
-                factory(host=host, access_token=self.token) as client,
+                ZipFile(result.archive) as archive,
                 TemporaryDirectory() as directory,
+                factory(host=host, access_token=self.token) as client,
             ):
                 spec: StandaloneTaskSpec | ProjectTaskSpec
                 if project_id is None:
@@ -85,16 +98,19 @@ class CVATUploader:
                     )
                     spec = {"name": task_name, "project_id": project_id}
 
-                with ZipFile(result.archive) as archive:
-                    images = sorted(
-                        archive.extract(name, directory)
-                        for name in archive.namelist()
-                        if name.startswith("images/") and name.endswith(".png")
-                    )
-                    xml = Path(archive.extract("annotations.xml", directory))
+                names = archive.namelist()
+                if "annotations.xml" not in names:
+                    raise UploadError(f"Missing annotations.xml in {result.archive}")
 
+                images = sorted(
+                    archive.extract(name, directory)
+                    for name in names
+                    if name.startswith("images/") and name.endswith(".png")
+                )
                 if not images:
                     raise UploadError("No images found in the dataset.")
+
+                xml = Path(archive.extract("annotations.xml", directory))
 
                 task = client.tasks.create(spec)
                 task_id = int(task.id)
@@ -102,6 +118,8 @@ class CVATUploader:
                 task.import_annotations("CVAT 1.1", xml)
 
                 return UploadResult(task_id, f"{host}/tasks/{task_id}")
+        except BadZipFile as exc:
+            raise UploadError(f"Invalid ZIP archive: {result.archive}") from exc
         except UploadError:
             raise
         except Exception as exc:

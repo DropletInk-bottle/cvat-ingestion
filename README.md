@@ -94,7 +94,7 @@ representative pages with and without suggested text.
 
 ## Direct upload
 
-Set `CVAT_ACCESS_TOKEN` to a personal access token via your environment or
+Set `CVAT_ACCESS_TOKEN` to a read/write personal access token via your environment or
 secret manager. Uploads default to `http://localhost:8080`. For another
 server, set `CVAT_URL` to its full URL including the scheme and any custom
 port. The `--cvat-url` option overrides `CVAT_URL` for one command.
@@ -113,6 +113,21 @@ Each upload creates a new task. Standalone tasks get the selected labels
 automatically. For an existing project the uploader checks labels and attribute
 types first. The ZIP and label file remain available after upload failures.
 If an error reports a task link, inspect it before retrying to avoid duplicates.
+
+### Retry a saved export
+
+Use `--upload-only` with one ZIP from a previous run. The CLI reads the
+matching labels file beside it (`dataset.zip` uses `dataset.labels.json`).
+It skips OCR and export, leaving both files unchanged.
+
+```sh
+uv run --with cvat-sdk cvat-ingest --upload-only dataset.zip
+uv run --with cvat-sdk cvat-ingest --upload-only review.zip --project-id 42 --task-name Manuscript
+```
+
+The task name defaults to the ZIP filename without its extension. This creates
+a new task and does not resume a partially uploaded task. Use the same
+`--cvat-url` or `CVAT_URL` settings as for `--upload`.
 
 ## Python API
 
