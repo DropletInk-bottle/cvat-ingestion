@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 lazy from collections.abc import Generator, Iterable
 lazy from concurrent.futures import ThreadPoolExecutor
 lazy from pathlib import Path
@@ -32,13 +32,17 @@ lazy from cvat_ingestion.domain.models import (
 DEFAULT_CONFIG = OCRConfig()
 
 
+def _ignore_progress(event: Progress) -> None:
+    """Discard progress events when no reporter was supplied."""
+
+
 @dataclass
 class Pipeline:
     loader: DocumentLoader
     engine: OCREngine
     exporters: Mapping[str, AnnotationExporter]
     uploader: DatasetUploader | None = None
-    report: Reporter = lambda event: None
+    report: Reporter = field(default_factory=lambda: _ignore_progress)
 
     @classmethod
     def default(
@@ -49,7 +53,7 @@ class Pipeline:
             Tesseract(),
             {"cvat": CVATExporter()},
             uploader,
-            report or (lambda event: None),
+            report if report is not None else _ignore_progress,
         )
 
     def _pages(self, images: Iterable[PageImage], config: OCRConfig) -> Iterable[Page]:

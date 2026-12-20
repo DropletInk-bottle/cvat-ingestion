@@ -12,9 +12,33 @@ lazy from cvat_ingestion import (
     OCRConfig,
     PageImage,
     Pipeline,
+    Progress,
     Word,
 )
 lazy from cvat_ingestion.adapters.tesseract import parse_tsv
+
+
+def test_default_reporters_accept_progress(pipeline: Pipeline) -> None:
+    direct = Pipeline(pipeline.loader, pipeline.engine, pipeline.exporters)
+    event = Progress("loading")
+
+    direct.report(event)
+    pipeline.report(event)
+
+
+def test_default_pipeline_preserves_falsy_reporter() -> None:
+    class Reporter:
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self, event: Progress) -> None:
+            events.append(event)
+
+    events: list[Progress] = []
+    pipeline = Pipeline.default(report=Reporter())
+    pipeline.report(Progress("loading"))
+
+    assert events == [Progress("loading")]
 
 
 def test_hierarchy_and_reuse(pipeline: Pipeline, tmp_path: Path, image: Path) -> None:
