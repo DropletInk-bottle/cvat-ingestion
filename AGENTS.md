@@ -69,5 +69,5 @@ sample output when annotation behavior changes.
 
 ## Security & Configuration
 
-Supply CVAT settings through `CVAT_HOST` and `CVAT_ACCESS_TOKEN`.
+Supply CVAT settings through `CVAT_URL` and `CVAT_ACCESS_TOKEN`.
 Keep credentials, sensitive documents, and generated datasets out of Git.

@@ -61,6 +61,12 @@ def main(
     upload: Annotated[
         bool, typer.Option("--upload", help="Create a new CVAT task.")
     ] = False,
+    cvat_url: Annotated[
+        str,
+        typer.Option(
+            "--cvat-url", envvar="CVAT_URL", help="CVAT server URL for --upload."
+        ),
+    ] = "http://localhost:8080",
     project_id: Annotated[int | None, typer.Option(min=1)] = None,
     task_name: str | None = None,
 ) -> None:
@@ -82,7 +88,7 @@ def main(
         )
 
         uploader = (
-            CVATUploader(os.getenv("CVAT_HOST", ""), os.getenv("CVAT_ACCESS_TOKEN", ""))
+            CVATUploader(cvat_url, os.getenv("CVAT_ACCESS_TOKEN", ""))
             if upload
             else None
         )

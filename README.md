@@ -94,12 +94,18 @@ representative pages with and without suggested text.
 
 ## Direct upload
 
-Set `CVAT_HOST` to the server URL including scheme and `CVAT_ACCESS_TOKEN`
-to a personal access token via your environment or secret manager. Use the
-official SDK matching your server. Load it on demand with uv.
+Set `CVAT_ACCESS_TOKEN` to a personal access token via your environment or
+secret manager. Uploads default to `http://localhost:8080`. For another
+server, set `CVAT_URL` to its full URL including the scheme and any custom
+port. The `--cvat-url` option overrides `CVAT_URL` for one command.
+
+If you previously used `CVAT_HOST` for uploads, move the server URL to
+`CVAT_URL`. The CLI ignores `CVAT_HOST` so CVAT's Docker Compose setup can
+use it for the hostname. Use the official SDK matching your server.
 
 ```sh
 uv run --with cvat-sdk cvat-ingest scans/ --upload --task-name Manuscript
+uv run --with cvat-sdk cvat-ingest scans/ --upload --cvat-url https://cvat.example.com
 uv run --with cvat-sdk cvat-ingest scans/ --upload --project-id 42 --level all
 ```
 
