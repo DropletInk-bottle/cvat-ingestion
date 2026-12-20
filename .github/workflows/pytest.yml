@@ -1,0 +1,28 @@
+name: Pytest
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  code-quality: write
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Set up Python, OCR and PDF tools
+        run: ./scripts/setup.sh
+      - name: Test with coverage
+        run: uv run --locked pytest -q --cov=cvat_ingestion --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage to GitHub Code Quality
+        if: github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
+        with:
+          file: coverage.xml
+          language: Python
+          label: pytest-cov
